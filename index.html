@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EFL Placement Exam</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <h1 id="appTitle">EFL Placement Exam</h1>
+        <div class="toolbar">
+          <label for="languageSelect" id="languageLabel">Language</label>
+          <select id="languageSelect" aria-label="Language selector">
+            <option value="en">English</option>
+            <option value="es">Español (LATAM)</option>
+          </select>
+        </div>
+      </header>
+
+      <main id="view"></main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
