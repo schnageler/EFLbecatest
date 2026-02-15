@@ -19,6 +19,8 @@ Simple, local-first web app for administering EFL placement exams in-office.
   - 2 reading comprehension sections (2 questions each)
   - 1 open-ended writing prompt (B1 and C1 only)
 - 30-minute hard time limit.
+- Submit buttons at top and bottom of the exam for easier navigation.
+- Writing section live word counter (B1/C1).
 - Randomized question order within sections.
 - One attempt per student (cedula).
 - Score output:
@@ -26,7 +28,7 @@ Simple, local-first web app for administering EFL placement exams in-office.
   - CEFR placement recommendation (A1/B1/C1)
   - Section-level results
   - Strengths and weaknesses summary
-- Admin-only results view + export to `.xls` (latest attempt per student).
+- Admin-only results view + export to `.xls` (latest attempt per student), including graded question-by-question correctness (correct vs incorrect).
 - Local persistence in browser `localStorage` (no external server required).
 
 ## Run locally

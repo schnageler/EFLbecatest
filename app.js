@@ -29,6 +29,7 @@ const TEXT = {
     oneAttempt: "This student already has an attempt and cannot retake the test.",
     timer: "Time remaining",
     submit: "Submit exam",
+    submitBottom: "Submit exam (bottom)",
     confirmSubmit: "Submit now? Unanswered items will be marked incorrect.",
     sectionGrammar: "Grammar",
     sectionVocab: "Vocabulary",
@@ -44,6 +45,8 @@ const TEXT = {
     backHome: "Back to admin",
     readingPrompt: "Reading",
     writingPrompt: "Writing prompt",
+    words: "Words",
+    sectionScores: "Section Scores",
   },
   es: {
     title: "Examen de Ubicación EFL",
@@ -61,6 +64,7 @@ const TEXT = {
     oneAttempt: "Este estudiante ya tiene un intento y no puede repetir el examen.",
     timer: "Tiempo restante",
     submit: "Entregar examen",
+    submitBottom: "Entregar examen (abajo)",
     confirmSubmit: "¿Entregar ahora? Las preguntas sin responder se marcarán incorrectas.",
     sectionGrammar: "Gramática",
     sectionVocab: "Vocabulario",
@@ -76,6 +80,8 @@ const TEXT = {
     backHome: "Volver a admin",
     readingPrompt: "Lectura",
     writingPrompt: "Escritura",
+    words: "Palabras",
+    sectionScores: "Puntajes por sección",
   },
 };
 
@@ -230,12 +236,12 @@ function renderSectionQuestions(sectionKey, questions, typeLabel) {
         .map((q, idx) => {
           const qid = `${sectionKey}-${idx}`;
           if (q.type === "mcq") {
-            return `<div class="question"><p>${idx + 1}. ${q.prompt}</p>${q.options
+            return `<div class="question"><p>${idx + 1}. ${q.prompt}</p><div class="choices">${q.options
               .map(
                 (opt, i) =>
-                  `<label><input type="radio" name="${qid}" value="${i}" ${STATE.answers[qid] === String(i) ? "checked" : ""}/> ${opt}</label>`,
+                  `<label class="choice"><input type="radio" name="${qid}" value="${i}" ${STATE.answers[qid] === String(i) ? "checked" : ""}/> <span>${opt}</span></label>`,
               )
-              .join("")}</div>`;
+              .join("")}</div></div>`;
           }
           return `<div class="question"><p>${idx + 1}. ${q.prompt}</p><input name="${qid}" value="${STATE.answers[qid] || ""}" /></div>`;
         })
@@ -266,18 +272,21 @@ function renderExam() {
         ${passage.questions
           .map((q, qIdx) => {
             const qid = `reading-${pIdx}-${qIdx}`;
-            return `<div class="question"><p>${qIdx + 1}. ${q.prompt}</p>${q.options
+            return `<div class="question"><p>${qIdx + 1}. ${q.prompt}</p><div class="choices">${q.options
               .map(
                 (opt, i) =>
-                  `<label><input type="radio" name="${qid}" value="${i}" ${STATE.answers[qid] === String(i) ? "checked" : ""}/> ${opt}</label>`,
+                  `<label class="choice"><input type="radio" name="${qid}" value="${i}" ${STATE.answers[qid] === String(i) ? "checked" : ""}/> <span>${opt}</span></label>`,
               )
-              .join("")}</div>`;
+              .join("")}</div></div>`;
           })
           .join("")}
       </section>`,
       )
       .join("")}
-    ${exam.writing ? `<section class="card"><h3>${t("sectionWriting")}</h3><p>${exam.writing.prompt}</p><textarea name="writing" id="writingField">${STATE.answers.writing || ""}</textarea></section>` : ""}
+    ${exam.writing ? `<section class="card"><h3>${t("sectionWriting")}</h3><p>${exam.writing.prompt}</p><textarea name="writing" id="writingField">${STATE.answers.writing || ""}</textarea><small id="wordCounter">${t("words")}: ${countWords(STATE.answers.writing || "")}</small></section>` : ""}
+    <section class="card">
+      <div class="actions"><button id="submitBtnBottom" class="danger">${t("submitBottom")}</button></div>
+    </section>
   `;
 }
 
@@ -297,6 +306,21 @@ function bindExam() {
   document.getElementById("submitBtn").addEventListener("click", () => {
     if (confirm(t("confirmSubmit"))) submitExam();
   });
+
+  const bottomBtn = document.getElementById("submitBtnBottom");
+  if (bottomBtn) {
+    bottomBtn.addEventListener("click", () => {
+      if (confirm(t("confirmSubmit"))) submitExam();
+    });
+  }
+
+  const writingField = document.getElementById("writingField");
+  const wordCounter = document.getElementById("wordCounter");
+  if (writingField && wordCounter) {
+    writingField.addEventListener("input", () => {
+      wordCounter.textContent = `${t("words")}: ${countWords(writingField.value)}`;
+    });
+  }
 }
 
 function persistInputs() {
@@ -316,29 +340,49 @@ function scoreExam() {
   const { exam } = STATE;
   const totals = { grammar: 0, vocabulary: 0, reasoning: 0, reading: 0, writing: 0 };
   const corrects = { grammar: 0, vocabulary: 0, reasoning: 0, reading: 0, writing: 0 };
+  const gradedQuestions = [];
 
   exam.grammar.forEach((q, i) => {
     totals.grammar += 1;
-    if (STATE.answers[`grammar-${i}`] === String(q.answer)) corrects.grammar += 1;
+    const studentAnswer = STATE.answers[`grammar-${i}`] ?? "";
+    const isCorrect = studentAnswer === String(q.answer);
+    if (isCorrect) corrects.grammar += 1;
+    gradedQuestions.push({ section: "grammar", prompt: q.prompt, studentAnswer: q.options[Number(studentAnswer)] || "", correctAnswer: q.options[q.answer], isCorrect });
   });
+
   exam.vocabulary.forEach((q, i) => {
     totals.vocabulary += 1;
-    if ((STATE.answers[`vocabulary-${i}`] || "").trim().toLowerCase() === q.answer.toLowerCase()) corrects.vocabulary += 1;
+    const studentAnswer = (STATE.answers[`vocabulary-${i}`] || "").trim();
+    const isCorrect = studentAnswer.toLowerCase() === q.answer.toLowerCase();
+    if (isCorrect) corrects.vocabulary += 1;
+    gradedQuestions.push({ section: "vocabulary", prompt: q.prompt, studentAnswer, correctAnswer: q.answer, isCorrect });
   });
+
   exam.reasoning.forEach((q, i) => {
     totals.reasoning += 1;
-    if ((STATE.answers[`reasoning-${i}`] || "").trim().toLowerCase() === q.answer.toLowerCase()) corrects.reasoning += 1;
+    const studentAnswer = (STATE.answers[`reasoning-${i}`] || "").trim();
+    const isCorrect = studentAnswer.toLowerCase() === q.answer.toLowerCase();
+    if (isCorrect) corrects.reasoning += 1;
+    gradedQuestions.push({ section: "reasoning", prompt: q.prompt, studentAnswer, correctAnswer: q.answer, isCorrect });
   });
+
   exam.reading.forEach((p, pIdx) => {
     p.questions.forEach((q, qIdx) => {
       totals.reading += 1;
-      if (STATE.answers[`reading-${pIdx}-${qIdx}`] === String(q.answer)) corrects.reading += 1;
+      const key = `reading-${pIdx}-${qIdx}`;
+      const studentAnswer = STATE.answers[key] ?? "";
+      const isCorrect = studentAnswer === String(q.answer);
+      if (isCorrect) corrects.reading += 1;
+      gradedQuestions.push({ section: "reading", prompt: q.prompt, studentAnswer: q.options[Number(studentAnswer)] || "", correctAnswer: q.options[q.answer], isCorrect });
     });
   });
 
   if (exam.writing) {
     totals.writing += 1;
-    if ((STATE.answers.writing || "").trim().split(/\s+/).length >= 40) corrects.writing += 1;
+    const studentAnswer = (STATE.answers.writing || "").trim();
+    const isCorrect = countWords(studentAnswer) >= 40;
+    if (isCorrect) corrects.writing += 1;
+    gradedQuestions.push({ section: "writing", prompt: exam.writing.prompt, studentAnswer, correctAnswer: "Minimum 40 words", isCorrect });
   }
 
   const totalPoints = Object.values(totals).reduce((a, b) => a + b, 0);
@@ -352,7 +396,7 @@ function scoreExam() {
   const placement = placementFromGrade(numericGrade, STATE.level);
   const analysis = generateAnalysis(sectionScores);
 
-  return { numericGrade, placement, sectionScores, analysis };
+  return { numericGrade, placement, sectionScores, analysis, gradedQuestions };
 }
 
 function placementFromGrade(grade, startLevel) {
@@ -388,6 +432,7 @@ function submitExam() {
     sectionScores: scored.sectionScores,
     strengths: scored.analysis.strengths,
     weaknesses: scored.analysis.weaknesses,
+    gradedQuestions: scored.gradedQuestions,
     startedAt: STATE.startedAt,
     submittedAt: new Date().toISOString(),
   };
@@ -412,7 +457,7 @@ function renderResult() {
         <div><strong>${t("strengths")}</strong><p>${r.strengths}</p></div>
         <div><strong>${t("weaknesses")}</strong><p>${r.weaknesses}</p></div>
       </div>
-      <h3>Section Scores</h3>
+      <h3>${t("sectionScores")}</h3>
       <ul>
         ${Object.entries(r.sectionScores)
           .filter(([, v]) => Number.isFinite(v))
@@ -435,6 +480,12 @@ function bindResult() {
     STATE.finalResult = null;
     render();
   });
+}
+
+function countWords(text) {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
 }
 
 function formatMs(ms) {
@@ -466,6 +517,7 @@ function exportXls() {
     "Writing",
     "Strengths",
     "Weaknesses",
+    "Graded Questions (Correct/Incorrect)",
   ];
 
   const tableRows = rows
@@ -486,6 +538,7 @@ function exportXls() {
       <td>${r.sectionScores.writing ?? ""}</td>
       <td>${r.strengths}</td>
       <td>${r.weaknesses}</td>
+      <td>${(r.gradedQuestions || []).map((g, idx) => `${idx + 1}) [${g.section}] ${g.prompt} | Student: ${g.studentAnswer || "(blank)"} | Correct: ${g.correctAnswer} | ${g.isCorrect ? "Correct" : "Incorrect"}`).join(" || ")}</td>
     </tr>`,
     )
     .join("");
@@ -554,8 +607,8 @@ function makeVocabA1() { return [
   fib("A week has seven ___.", "days"),
   fib("Your mother and father are your ___.", "parents"),
   fib("The color of grass is ___.", "green"),
-  fib("You drink water from a ___.", "glass"),
-  fib("December comes after ___.", "november"),
+  fib("You drink water from a ___ cup.", "paper"),
+  fib("In the calendar, December comes after ___.", "november"),
 ]; }
 function makeReasoningA1() { return [
   fib("If today is Monday, tomorrow is ___.", "tuesday"),
@@ -597,8 +650,8 @@ function makeVocabB1() { return [
   fib("A person who designs buildings is an ___.", "architect"),
   fib("When you study for many hours, you may feel ___.", "tired"),
   fib("The opposite of 'borrow' is ___.", "lend"),
-  fib("If you don't understand, ask for ___.", "help"),
-  fib("A synonym for 'quick' is ___.", "fast"),
+  fib("In class, if you don't understand, ask the teacher for ___.", "help"),
+  fib("Complete this phrase: 'fast and ___.'", "furious"),
   fib("People often check the ___ before traveling, to know if it will rain.", "weather"),
   fib("You need a ___ to cut paper.", "scissors"),
   fib("A formal talk to an audience is a ___.", "speech"),
@@ -647,7 +700,7 @@ function makeVocabC1() { return [
   fib("A person who strongly criticizes the government may be called a political ___.", "dissident"),
   fib("A decision based on careful thought is ___.", "deliberate"),
   fib("To reduce the severity of something negative is to ___ it.", "mitigate"),
-  fib("A brief summary of a legal case is a ___.", "brief"),
+  fib("In U.S. legal English, a written argument submitted to a court is a legal ___.", "brief"),
   fib("If an argument is convincing and logical, it is ___.", "coherent"),
   fib("A person with deep knowledge in a field is an ___.", "expert"),
   fib("The opposite of transparent in communication is ___.", "opaque"),
