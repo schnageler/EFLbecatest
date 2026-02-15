@@ -497,9 +497,19 @@ function formatMs(ms) {
   return `${min}:${sec}`;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 function exportXls() {
   const rows = latestByCedula(readResults());
   if (!rows.length) return;
+
+  const maxQuestions = rows.reduce((max, row) => Math.max(max, (row.gradedQuestions || []).length), 0);
 
   const headers = [
     "First Name",
@@ -517,35 +527,48 @@ function exportXls() {
     "Writing",
     "Strengths",
     "Weaknesses",
-    "Graded Questions (Correct/Incorrect)",
   ];
 
+  for (let i = 1; i <= maxQuestions; i += 1) {
+    headers.push(`Q${i} Prompt`, `Q${i} Student Answer`, `Q${i} Correct Answer`, `Q${i} Result`);
+  }
+
   const tableRows = rows
-    .map(
-      (r) => `<tr>
-      <td>${r.firstName}</td>
-      <td>${r.lastName}</td>
-      <td>${r.cedula}</td>
-      <td>${r.dob}</td>
-      <td>${r.submittedAt}</td>
-      <td>${r.level}</td>
-      <td>${r.numericGrade}</td>
-      <td>${r.placement}</td>
-      <td>${r.sectionScores.grammar ?? ""}</td>
-      <td>${r.sectionScores.vocabulary ?? ""}</td>
-      <td>${r.sectionScores.reasoning ?? ""}</td>
-      <td>${r.sectionScores.reading ?? ""}</td>
-      <td>${r.sectionScores.writing ?? ""}</td>
-      <td>${r.strengths}</td>
-      <td>${r.weaknesses}</td>
-      <td>${(r.gradedQuestions || []).map((g, idx) => `${idx + 1}) [${g.section}] ${g.prompt} | Student: ${g.studentAnswer || "(blank)"} | Correct: ${g.correctAnswer} | ${g.isCorrect ? "Correct" : "Incorrect"}`).join(" || ")}</td>
-    </tr>`,
-    )
+    .map((r) => {
+      const baseCells = [
+        r.firstName,
+        r.lastName,
+        r.cedula,
+        r.dob,
+        r.submittedAt,
+        r.level,
+        r.numericGrade,
+        r.placement,
+        r.sectionScores.grammar ?? "",
+        r.sectionScores.vocabulary ?? "",
+        r.sectionScores.reasoning ?? "",
+        r.sectionScores.reading ?? "",
+        r.sectionScores.writing ?? "",
+        r.strengths,
+        r.weaknesses,
+      ].map((v) => `<td>${escapeHtml(v)}</td>`);
+
+      const questionCells = [];
+      for (let i = 0; i < maxQuestions; i += 1) {
+        const g = (r.gradedQuestions || [])[i];
+        questionCells.push(`<td>${escapeHtml(g?.prompt || "")}</td>`);
+        questionCells.push(`<td>${escapeHtml(g?.studentAnswer || "")}</td>`);
+        questionCells.push(`<td>${escapeHtml(g?.correctAnswer || "")}</td>`);
+        questionCells.push(`<td>${escapeHtml(g ? (g.isCorrect ? "Correct" : "Incorrect") : "")}</td>`);
+      }
+
+      return `<tr>${baseCells.join("")}${questionCells.join("")}</tr>`;
+    })
     .join("");
 
   const html = `
     <html><head><meta charset="utf-8" /></head><body>
-    <table border="1"><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>${tableRows}</table>
+    <table border="1"><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>${tableRows}</table>
     </body></html>
   `;
 
@@ -599,16 +622,16 @@ function makeGrammarA1() { return [
   mcq("What time ___ it?", ["are", "be", "is", "am"], 2),
 ]; }
 function makeVocabA1() { return [
-  fib("I sleep at night on my ___.", "bed"),
-  fib("We cook food in the ___.", "kitchen"),
-  fib("A person who teaches is a ___.", "teacher"),
+  fib("I sleep at night in a ___.", "bed"),
+  fib("At home, we usually cook food in the ___.", "kitchen"),
+  fib("At school, the person who teaches students is a ___.", "teacher"),
   fib("The opposite of 'big' is ___.", "small"),
-  fib("You wear these on your feet: ___.", "shoes"),
-  fib("A week has seven ___.", "days"),
-  fib("Your mother and father are your ___.", "parents"),
+  fib("You wear a pair of ___ on your feet when you go outside.", "shoes"),
+  fib("From Monday to Sunday, there are seven ___.", "days"),
+  fib("Your mother and father together are your ___.", "parents"),
   fib("The color of grass is ___.", "green"),
-  fib("You drink water from a ___ cup.", "paper"),
-  fib("In the calendar, December comes after ___.", "november"),
+  fib("At a picnic, a disposable cup is often made of ___.", "paper"),
+  fib("On an American calendar, December comes after ___.", "november"),
 ]; }
 function makeReasoningA1() { return [
   fib("If today is Monday, tomorrow is ___.", "tuesday"),
@@ -647,16 +670,16 @@ function makeGrammarB1() { return [
   mcq("We ___ lunch when the phone rang.", ["had", "were having", "have", "have had"], 1),
 ]; }
 function makeVocabB1() { return [
-  fib("A person who designs buildings is an ___.", "architect"),
-  fib("When you study for many hours, you may feel ___.", "tired"),
-  fib("The opposite of 'borrow' is ___.", "lend"),
+  fib("A licensed professional who designs buildings is an ___.", "architect"),
+  fib("After studying for six hours without a break, you may feel ___.", "tired"),
+  fib("If you borrow a book from me today, tomorrow I can ___ you another one.", "lend"),
   fib("In class, if you don't understand, ask the teacher for ___.", "help"),
   fib("Complete this phrase: 'fast and ___.'", "furious"),
-  fib("People often check the ___ before traveling, to know if it will rain.", "weather"),
-  fib("You need a ___ to cut paper.", "scissors"),
-  fib("A formal talk to an audience is a ___.", "speech"),
-  fib("To stop something from happening is to ___ it.", "prevent"),
-  fib("Money you keep for future use is called ___.", "savings"),
+  fib("People often check the weather ___ before a road trip, to know if it will rain.", "weather"),
+  fib("In a classroom, you use ___ to cut paper in a straight line.", "scissors"),
+  fib("A formal talk given to an audience is called a ___.", "speech"),
+  fib("To stop an accident before it happens is to ___ it.", "prevent"),
+  fib("Money kept in the bank for future plans is called ___.", "savings"),
 ]; }
 function makeReasoningB1() { return [
   fib("All roses are flowers. This plant is a rose. Therefore, it is a ___.", "flower"),
@@ -674,7 +697,7 @@ function makeReadingB1() { return [
     ],
   },
   {
-    text: "Diego started biking to work instead of driving. At first, he was tired, but after a month he felt healthier and saved money on fuel.",
+    text: "Diego started biking to work instead of driving. At first, he was tired, but after a month he felt healthier and saved money on gas.",
     questions: [
       mcq("How did Diego travel before?", ["By bus", "By bike", "By car", "On foot"], 2),
       mcq("What happened after one month?", ["He bought a car", "He felt healthier and saved money", "He stopped working", "He moved"], 1),
@@ -695,16 +718,16 @@ function makeGrammarC1() { return [
   mcq("Were the policy to fail, the consequences ___ severe.", ["would be", "are", "were", "had been"], 0),
 ]; }
 function makeVocabC1() { return [
-  fib("A statement that can be interpreted in more than one way is ___.", "ambiguous"),
-  fib("When costs keep increasing over time, we call it ___.", "inflation"),
-  fib("A person who strongly criticizes the government may be called a political ___.", "dissident"),
-  fib("A decision based on careful thought is ___.", "deliberate"),
-  fib("To reduce the severity of something negative is to ___ it.", "mitigate"),
+  fib("In academic writing, a sentence with two possible meanings is ___.", "ambiguous"),
+  fib("When prices of everyday goods keep rising over time, economists call it ___.", "inflation"),
+  fib("A person who publicly opposes a government can be called a political ___.", "dissident"),
+  fib("A decision made slowly after careful thought is ___.", "deliberate"),
+  fib("To reduce the harmful impact of a risk is to ___ it.", "mitigate"),
   fib("In U.S. legal English, a written argument submitted to a court is a legal ___.", "brief"),
-  fib("If an argument is convincing and logical, it is ___.", "coherent"),
-  fib("A person with deep knowledge in a field is an ___.", "expert"),
-  fib("The opposite of transparent in communication is ___.", "opaque"),
-  fib("A sudden, radical change in society can be called a ___.", "revolution"),
+  fib("If an argument is clear, organized, and logical, it is ___.", "coherent"),
+  fib("A person with advanced professional knowledge in one field is an ___.", "expert"),
+  fib("When communication is unclear and hard to understand, it is ___.", "opaque"),
+  fib("A sudden and major change in a political system can be called a ___.", "revolution"),
 ]; }
 function makeReasoningC1() { return [
   fib("If all credible studies support hypothesis A and none support B, A is more ___ by evidence.", "supported"),

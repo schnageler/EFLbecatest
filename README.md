@@ -28,7 +28,7 @@ Simple, local-first web app for administering EFL placement exams in-office.
   - CEFR placement recommendation (A1/B1/C1)
   - Section-level results
   - Strengths and weaknesses summary
-- Admin-only results view + export to `.xls` (latest attempt per student), including graded question-by-question correctness (correct vs incorrect).
+- Admin-only results view + export to `.xls` (latest attempt per student), including graded question-by-question details with separate spreadsheet columns per question (prompt, student answer, correct answer, result).
 - Local persistence in browser `localStorage` (no external server required).
 
 ## Run locally
